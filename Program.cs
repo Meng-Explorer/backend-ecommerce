@@ -107,6 +107,8 @@ builder.Services.AddScoped<IRoleClaimRepository, RoleClaimRepository>();
 
 builder.Services.AddScoped<IAddressRepository, AddressRepository>();
 builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
+builder.Services.AddScoped<IProductRepository, ProductRepository>();
+builder.Services.AddScoped<IProductImageRepository, ProductImageRepository>();
 
 
 
@@ -119,6 +121,8 @@ builder.Services.AddHttpClient();
 // Add Scoped Services
 builder.Services.AddScoped<IAddressService, AddressService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
+builder.Services.AddScoped<IProductService, ProductService>();
+builder.Services.AddScoped<IProductImageService, ProductImageService>();
 
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
@@ -380,13 +384,22 @@ app.UseStaticFiles();
 
 var swaggerEnabled = app.Configuration.GetValue<bool?>("Swagger:Enabled")
                      ?? app.Environment.IsDevelopment();
+// if (swaggerEnabled)
+// {
+//     app.UseSwagger();
+//     app.UseSwaggerUI(options =>
+//     {
+//         options.SwaggerEndpoint("/swagger/v1/swagger.json", "WebApi v1");
+//         options.RoutePrefix = string.Empty;
+//     });
+// }
+
 if (swaggerEnabled)
 {
     app.UseSwagger();
     app.UseSwaggerUI(options =>
     {
         options.SwaggerEndpoint("/swagger/v1/swagger.json", "WebApi v1");
-        options.RoutePrefix = string.Empty;
     });
 }
 
