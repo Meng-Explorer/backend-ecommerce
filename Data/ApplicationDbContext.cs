@@ -32,6 +32,7 @@ public class ApplicationDbContext : IdentityDbContext<
     public virtual DbSet<Categories> Categories { get; set; }
     public virtual DbSet<Products> Products { get; set; }
     public virtual DbSet<ProductImage> ProductImages { get; set; }
+    public virtual DbSet<ProductSpecifications>  ProductSpecifications { get; set; }
     public virtual DbSet<Carts> Carts { get; set; }
     public virtual DbSet<CartItems> CartItems { get; set; }
     public virtual DbSet<Orders> Orders { get; set; }
@@ -41,6 +42,7 @@ public class ApplicationDbContext : IdentityDbContext<
     public virtual DbSet<Coupons> Coupons { get; set; }
     public virtual DbSet<CouponUsages> CouponUsages { get; set; }
     public virtual DbSet<Reviews> Reviews { get; set; }
+    
     public virtual DbSet<Wishlists> Wishlists { get; set; }
 
     protected override void OnModelCreating(ModelBuilder builder)
@@ -139,6 +141,8 @@ public class ApplicationDbContext : IdentityDbContext<
         // Carts & CartItems
         builder.Entity<Carts>(entity =>
         {
+            entity.HasIndex(d => d.UserId).IsUnique();
+            
             entity.HasOne(d => d.User)
                 .WithMany(p => p.Carts)
                 .HasForeignKey(d => d.UserId)

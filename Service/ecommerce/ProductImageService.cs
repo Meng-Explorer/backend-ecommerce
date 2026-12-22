@@ -1,4 +1,5 @@
 ﻿using AutoMapper;
+using Microsoft.AspNetCore.Hosting;
 using WepApi.DTOs.ecommerce.Request;
 using WepApi.DTOs.ecommerce.Response;
 using WepApi.Exceptions;
@@ -11,24 +12,36 @@ namespace WepApi.Service.ecommerce;
 
 public class ProductImageService : IProductImageService
 {
+    private static readonly string[] AllowedExtensions = { ".jpg", ".jpeg", ".png", ".webp" };
+    private const long MaxFileSizeBytes = 5 * 1024 * 1024;
+
     private readonly IProductImageRepository _repository;
     private readonly IProductRepository _productRepository;
     private readonly IMapper _mapper;
+    private readonly IWebHostEnvironment _environment;
 
-    public ProductImageService(IProductImageRepository repository, IProductRepository productRepository, IMapper mapper)
+    public ProductImageService(
+        IProductImageRepository repository,
+        IProductRepository productRepository,
+        IMapper mapper,
+        IWebHostEnvironment environment)
     {
         _repository = repository;
         _productRepository = productRepository;
         _mapper = mapper;
+        _environment = environment;
     }
 
-    public async Task<PageResult<ProductImageResponse>> GetProductImagesByPageAsync(int page = 1, int pageSize = 10, CancellationToken cancellationToken = default)
+    public async Task<PageResult<ProductImageResponse>> GetProductImagesByPageAsync(
+        int page = 1,
+        int pageSize = 10,
+        CancellationToken cancellationToken = default)
     {
-        if (page < 1)
+        if (page <= 0 || pageSize <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(page), page, "Page must be greater than or equal to 1.");
+            throw new BadRequestException("Page and PageSize must be greater than zero.");
         }
-        
+
         var data = await _repository.GetProductImagesByPageAsync(page, pageSize, cancellationToken);
         return new PageResult<ProductImageResponse>
         {
@@ -46,186 +59,222 @@ public class ProductImageService : IProductImageService
         return _mapper.Map<List<ProductImageResponse>>(data);
     }
 
-    public async Task<ProductImageResponse> GetProductImageByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<ProductImageResponse?> GetProductImageByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        if (id < 0)
+        if (id <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(id), id, "ID must be greater than or equal to 0.");
+            throw new BadRequestException("ID must be greater than zero.");
         }
-        
+
         var data = await _repository.GetProductImageByIdAsync(id, cancellationToken);
-        return _mapper.Map<ProductImageResponse>(data);
+        return data == null ? null : _mapper.Map<ProductImageResponse>(data);
     }
 
-    public async Task<ProductImageResponse> CreateProductImageAsync(ProductImageRequest request, CancellationToken cancellationToken = default)
+    public async Task<ProductImageResponse> CreateProductImageAsync(
+        ProductImageRequest request,
+        CancellationToken cancellationToken = default)
     {
         if (request == null)
         {
-            throw new Exception("ProductImage cannot be null.");
+            throw new BadRequestException("ProductImage request cannot be null.");
         }
 
-        string saveImagePath = null;
-        if (request.ImageUrl != null && request.ImageUrl.Length > 0)
+        if (request.ProductId <= 0)
         {
-            var allowExtension = new[]
-            {
-                ".jpg", ".jpeg", ".png", ".webp"
-            };
-            
-            var extension = Path.GetExtension(request.ImageUrl.FileName).ToLowerInvariant();
-            if (!allowExtension.Contains(extension))
-            {
-                throw new Exception("Invalid image extension (only .jpg .jpeg .png .webp ");
-            }
-            
-            const long maxFileSize = 5 * 1024 * 1024;
-            if (request.ImageUrl.Length > maxFileSize)
-            {
-                throw new Exception("Invalid logo image size");
-            }
-            
-            var imageFolder = Path.Combine("uploads", "ProductImages");
-            var uploadFolder = Path.Combine(Directory.GetCurrentDirectory(),"wwwroot", imageFolder);
-
-            if (!Directory.Exists(uploadFolder))
-            {
-                Directory.CreateDirectory(uploadFolder);
-            }
-
-            var fileName = $"{Guid.NewGuid()}.{extension}";
-            var filePath = Path.Combine(uploadFolder, fileName);
-            await using (var stream = new FileStream(filePath, FileMode.Create))
-            {
-                await request.ImageUrl.CopyToAsync(stream, cancellationToken);
-            }
-            
-            saveImagePath = Path.Combine("uploads", fileName).Replace("\\","/");
+            throw new BadRequestException("ProductId must be greater than zero.");
         }
-        
+
         var product = await _productRepository.GetByIdAsync(request.ProductId, cancellationToken);
         if (product == null)
         {
             throw new NotFoundException($"Product with Id '{request.ProductId}' was not found.");
         }
 
+        string? savedImagePath = null;
+        if (request.ImageUrl != null && request.ImageUrl.Length > 0)
+        {
+            savedImagePath = await SaveImageFileAsync(request.ImageUrl, cancellationToken);
+        }
+
         var newProductImage = new ProductImage
         {
             ProductId = request.ProductId,
-            ImageUrl = saveImagePath,
-            IsPrimary = request.IsPrimary,
+            ImageUrl = savedImagePath,
+            IsPrimary = request.IsPrimary
         };
-        
-        var result = await _repository.CreateProductImageAsync(newProductImage, cancellationToken);
-        return _mapper.Map<ProductImageResponse>(result);
-    }
 
-    public async Task<ProductImageResponse> UpdateProductImageAsync(int id, ProductImageRequest request, CancellationToken cancellationToken = default)
-    {
-        if (request == null)
+        ProductImage created;
+        try
         {
-            throw new Exception("ProductImage cannot be null.");
+            created = await _repository.CreateProductImageAsync(newProductImage, cancellationToken);
+        }
+        catch
+        {
+            if (!string.IsNullOrWhiteSpace(savedImagePath))
+            {
+                DeleteImageFile(savedImagePath);
+            }
+            throw;
         }
 
-        // 1. ពិនិត្យមើលថា ProductImage តាម id មានក្នុង Database ឬអត់
+        var createdWithProduct = await _repository.GetProductImageByIdAsync(created.Id, cancellationToken) ?? created;
+        return _mapper.Map<ProductImageResponse>(createdWithProduct);
+    }
+
+    public async Task<ProductImageResponse> UpdateProductImageAsync(
+        int id,
+        ProductImageRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        if (id <= 0)
+        {
+            throw new BadRequestException("ID must be greater than zero.");
+        }
+
+        if (request == null)
+        {
+            throw new BadRequestException("ProductImage request cannot be null.");
+        }
+
+        if (request.ProductId <= 0)
+        {
+            throw new BadRequestException("ProductId must be greater than zero.");
+        }
+
         var existingImage = await _repository.GetProductImageByIdAsync(id, cancellationToken);
         if (existingImage == null)
         {
             throw new NotFoundException($"ProductImage with Id '{id}' was not found.");
         }
 
-        // 2. ពិនិត្យមើលថា ProductId មានក្នុងតារាង Products ឬអត់
         var product = await _productRepository.GetByIdAsync(request.ProductId, cancellationToken);
         if (product == null)
         {
             throw new NotFoundException($"Product with Id '{request.ProductId}' was not found.");
         }
 
-        // 3. បើមានការ upload រូបភាពថ្មីមក ទើប validate ហើយ save រូបថ្មី; បើមិនមានទេ រក្សា ImageUrl ចាស់
-        var saveImagePath = existingImage.ImageUrl;
+        var oldImageUrl = existingImage.ImageUrl;
+        string? newImageUrl = null;
         if (request.ImageUrl != null && request.ImageUrl.Length > 0)
         {
-            var allowExtension = new[] { ".jpg", ".jpeg", ".png", ".webp" };
-            var extension = Path.GetExtension(request.ImageUrl.FileName).ToLowerInvariant();
-
-            if (!allowExtension.Contains(extension))
-            {
-                throw new Exception("Invalid image extension (only .jpg .jpeg .png .webp)");
-            }
-
-            const long maxFileSize = 5 * 1024 * 1024;
-            if (request.ImageUrl.Length > maxFileSize)
-            {
-                throw new Exception("Invalid logo image size");
-            }
-
-            var imageFolder = Path.Combine("uploads", "ProductImages");
-            var uploadFolder = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", imageFolder);
-
-            if (!Directory.Exists(uploadFolder))
-            {
-                Directory.CreateDirectory(uploadFolder);
-            }
-
-            var fileName = $"{Guid.NewGuid()}{extension}";
-            var filePath = Path.Combine(uploadFolder, fileName);
-
-            await using (var stream = new FileStream(filePath, FileMode.Create))
-            {
-                await request.ImageUrl.CopyToAsync(stream, cancellationToken);
-            }
-
-            saveImagePath = Path.Combine(imageFolder, fileName).Replace("\\", "/");
-
-            // លុបរូបភាពចាស់ចេញពី wwwroot បើមាន
-            if (!string.IsNullOrWhiteSpace(existingImage.ImageUrl))
-            {
-                var oldFilePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", existingImage.ImageUrl.Replace("/", Path.DirectorySeparatorChar.ToString()));
-                if (File.Exists(oldFilePath))
-                {
-                    File.Delete(oldFilePath);
-                }
-            }
+            newImageUrl = await SaveImageFileAsync(request.ImageUrl, cancellationToken);
+            existingImage.ImageUrl = newImageUrl;
         }
 
-        // 4. Update fields លើ existingImage
         existingImage.ProductId = request.ProductId;
-        existingImage.ImageUrl = saveImagePath;
         existingImage.IsPrimary = request.IsPrimary;
 
-        var updated = await _repository.UpdateProductImageAsync(existingImage, cancellationToken);
-        return _mapper.Map<ProductImageResponse>(updated);
+        ProductImage updated;
+        try
+        {
+            updated = await _repository.UpdateProductImageAsync(existingImage, cancellationToken);
+        }
+        catch
+        {
+            if (!string.IsNullOrWhiteSpace(newImageUrl))
+            {
+                DeleteImageFile(newImageUrl);
+            }
+            throw;
+        }
+
+        if (!string.IsNullOrWhiteSpace(newImageUrl) && !string.IsNullOrWhiteSpace(oldImageUrl))
+        {
+            DeleteImageFile(oldImageUrl);
+        }
+
+        var updatedWithProduct = await _repository.GetProductImageByIdAsync(updated.Id, cancellationToken) ?? updated;
+        return _mapper.Map<ProductImageResponse>(updatedWithProduct);
     }
 
     public async Task<bool> DeleteProductImageAsync(int id, CancellationToken cancellationToken = default)
     {
+        if (id <= 0)
+        {
+            throw new BadRequestException("ID must be greater than zero.");
+        }
+
         var entity = await _repository.GetProductImageByIdAsync(id, cancellationToken);
         if (entity == null)
         {
             throw new NotFoundException($"ProductImage with Id '{id}' was not found.");
         }
 
-        if (!string.IsNullOrWhiteSpace(entity.ImageUrl))
+        var deleted = await _repository.DeleteProductImageByIdAsync(entity, cancellationToken);
+        if (deleted && !string.IsNullOrWhiteSpace(entity.ImageUrl))
         {
-            var relativePath = entity.ImageUrl
+            DeleteImageFile(entity.ImageUrl);
+        }
+
+        return deleted;
+    }
+
+    private string GetWebRootPath()
+    {
+        if (!string.IsNullOrWhiteSpace(_environment.WebRootPath))
+        {
+            return _environment.WebRootPath;
+        }
+
+        return Path.Combine(_environment.ContentRootPath, "wwwroot");
+    }
+
+    private async Task<string> SaveImageFileAsync(IFormFile file, CancellationToken cancellationToken)
+    {
+        var extension = Path.GetExtension(file.FileName).ToLowerInvariant();
+        if (!AllowedExtensions.Contains(extension))
+        {
+            throw new BadRequestException("Invalid image extension (allowed: .jpg, .jpeg, .png, .webp).");
+        }
+
+        if (file.Length > MaxFileSizeBytes)
+        {
+            throw new BadRequestException("Invalid image size (max 5MB).");
+        }
+
+        var imageFolder = Path.Combine("uploads", "ProductImages");
+        var uploadFolder = Path.Combine(GetWebRootPath(), imageFolder);
+
+        if (!Directory.Exists(uploadFolder))
+        {
+            Directory.CreateDirectory(uploadFolder);
+        }
+
+        var fileName = $"{Guid.NewGuid()}{extension}";
+        var filePath = Path.Combine(uploadFolder, fileName);
+
+        await using (var stream = new FileStream(filePath, FileMode.Create))
+        {
+            await file.CopyToAsync(stream, cancellationToken);
+        }
+
+        return Path.Combine(imageFolder, fileName).Replace("\\", "/");
+    }
+
+    private void DeleteImageFile(string imageUrl)
+    {
+        try
+        {
+            var webRootPath = Path.GetFullPath(GetWebRootPath());
+            var relativePath = imageUrl
                 .TrimStart('/', '\\')
                 .Replace('/', Path.DirectorySeparatorChar)
                 .Replace('\\', Path.DirectorySeparatorChar);
 
-            var imageFilePath = Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", relativePath);
-            if (File.Exists(imageFilePath))
+            var filePath = Path.GetFullPath(Path.Combine(webRootPath, relativePath));
+            if (!filePath.StartsWith(webRootPath, StringComparison.OrdinalIgnoreCase))
             {
-                try
-                {
-                    File.Delete(imageFilePath);
-                }
-                catch
-                {
-                    // Ignore file deletion errors so DB deletion still proceeds
-                }
+                return;
+            }
+
+            if (File.Exists(filePath))
+            {
+                File.Delete(filePath);
             }
         }
-
-        await _repository.DeleteProductImageByIdAsync(entity, cancellationToken);
-        return true;
+        catch
+        {
+            // Ignore file deletion errors so DB operation still succeeds
+        }
     }
 }

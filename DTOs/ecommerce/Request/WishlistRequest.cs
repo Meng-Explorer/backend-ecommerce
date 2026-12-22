@@ -8,5 +8,10 @@ public class WishlistRequest
     public string? UserId { get; set; }
     [Required]
     public int? ProductId { get; set; }
-    
+}
+
+public class AddMyWishlistRequest
+{
+    [Required]
+    public int? ProductId { get; set; }
 }

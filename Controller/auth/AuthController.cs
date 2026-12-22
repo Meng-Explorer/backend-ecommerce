@@ -19,7 +19,7 @@ public class AuthController : ControllerBase
             _userService = userService;
         }
 
-        [Authorize(Policy = "CanView")]
+        // [Authorize(Policy = "CanView")]
         [HttpGet("page")]
         public async Task<IActionResult> GetUsersByPage([FromQuery] int page = 1, [FromQuery] int pageSize = 10)
         {

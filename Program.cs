@@ -110,6 +110,8 @@ builder.Services.AddScoped<ICategoryRepository, CategoryRepository>();
 builder.Services.AddScoped<IProductRepository, ProductRepository>();
 builder.Services.AddScoped<IProductImageRepository, ProductImageRepository>();
 builder.Services.AddScoped<IWishlistsRepository, WishlistsRepository>();
+builder.Services.AddScoped<ICartRepository, CartRepository>();
+builder.Services.AddScoped<IProductSpecificationsRepository, ProductSpecificationsRepository>();
 
 
 
@@ -125,6 +127,8 @@ builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<IProductService, ProductService>();
 builder.Services.AddScoped<IProductImageService, ProductImageService>();
 builder.Services.AddScoped<IWishlistService, WishlistService>();
+builder.Services.AddScoped<ICartService, CartService>();
+builder.Services.AddScoped<IProductSpecificationService, ProductSpecificationService>();
 
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
@@ -172,23 +176,22 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 var allowedOrigins = builder.Configuration
-    .GetSection("Cors:AllowedOrigins")
+    .GetSection("Cors:AllowedOrigins") // ឬកន្លែងដែលអ្នកអាន allowedOrigins
     .Get<string[]>() ?? Array.Empty<string>();
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("Default", policyBuilder =>
     {
-        if (allowedOrigins.Contains("*"))
+        if (allowedOrigins.Contains("*") || builder.Environment.IsDevelopment())
         {
             policyBuilder
                 .AllowAnyOrigin()
                 .AllowAnyMethod()
                 .AllowAnyHeader();
         }
-        else
+        else if (allowedOrigins.Length > 0)
         {
-            // With no origins configured this allows nothing rather than everything.
             policyBuilder
                 .WithOrigins(allowedOrigins)
                 .AllowAnyMethod()
@@ -197,6 +200,7 @@ builder.Services.AddCors(options =>
         }
     });
 });
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -309,43 +313,50 @@ if (!string.IsNullOrWhiteSpace(githubClientId) && !string.IsNullOrWhiteSpace(git
 
 
 builder.Services.AddAuthorization();
-//builder.Services.AddAuthorization(options =>
-// {
-//    var superAdminRoles = builder.Configuration
-//                              .GetSection("Authorization:SuperAdminRoles").Get<string[]>() 
-//                          ?? new[] { "SuperAdmin" };
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("CanView", policy => policy.RequireRole("SuperAdmin", "Admin", "Manager"));
+    options.AddPolicy("CanCreate", policy => policy.RequireRole("SuperAdmin", "Admin"));
+    options.AddPolicy("CanUpdate", policy => policy.RequireRole("SuperAdmin", "Admin"));
+    options.AddPolicy("CanDelete", policy => policy.RequireRole("SuperAdmin", "Admin"));
+});
+// builder.Services.AddAuthorization(options =>
+//  {
+//     var superAdminRoles = builder.Configuration
+//                               .GetSection("Authorization:SuperAdminRoles").Get<string[]>() 
+//                           ?? new[] { "SuperAdmin" };
 //
-//    var adminRoles = (builder.Configuration
-//                          .GetSection("Authorization:AdminRoles").Get<string[]>() 
-//                      ?? new[] { "Admin" })
-//        .Concat(superAdminRoles).Distinct().ToArray();
-
-//    var managerRoles = (builder.Configuration
-//                            .GetSection("Authorization:ManagerRoles").Get<string[]>() 
-//                        ?? new[] { "Manager" })
-//        .Concat(adminRoles).Distinct().ToArray(); 
+//     var adminRoles = (builder.Configuration
+//                           .GetSection("Authorization:AdminRoles").Get<string[]>() 
+//                       ?? new[] { "Admin" })
+//         .Concat(superAdminRoles).Distinct().ToArray();
 //
-//    var customerRoles = builder.Configuration
-//                            .GetSection("Authorization:CustomerRoles").Get<string[]>() 
-//                        ?? new[] { "User" };
+//     var managerRoles = (builder.Configuration
+//                             .GetSection("Authorization:ManagerRoles").Get<string[]>() 
+//                         ?? new[] { "Manager" })
+//         .Concat(adminRoles).Distinct().ToArray(); 
 //
-//    var allAuthenticatedRoles = managerRoles.Concat(customerRoles).Distinct().ToArray();
+//     var customerRoles = builder.Configuration
+//                             .GetSection("Authorization:CustomerRoles").Get<string[]>() 
+//                         ?? new[] { "User" };
 //
-//    options.AddPolicy("SuperAdminOnly", policy =>
-//        policy.RequireRole(superAdminRoles));
-//    
-//    options.AddPolicy("CanDeleteCatalog", policy =>
-//        policy.RequireRole(adminRoles));
-//    
-//    options.AddPolicy("CanManageCatalog", policy =>
-//        policy.RequireRole(managerRoles));
-    
-//    options.AddPolicy("CanAccessDashboard", policy =>
-//        policy.RequireRole(managerRoles));
-    
-//   options.AddPolicy("CustomerAccess", policy =>
-//        policy.RequireRole(allAuthenticatedRoles));
-//});
+//     var allAuthenticatedRoles = managerRoles.Concat(customerRoles).Distinct().ToArray();
+//
+//     options.AddPolicy("SuperAdminOnly", policy =>
+//         policy.RequireRole(superAdminRoles));
+//     
+//     options.AddPolicy("CanDeleteCatalog", policy =>
+//         policy.RequireRole(adminRoles));
+//     
+//     options.AddPolicy("CanManageCatalog", policy =>
+//         policy.RequireRole(managerRoles));
+//     
+//     options.AddPolicy("CanAccessDashboard", policy =>
+//         policy.RequireRole(managerRoles));
+//     
+//    options.AddPolicy("CustomerAccess", policy =>
+//         policy.RequireRole(allAuthenticatedRoles));
+// });
 
 var app = builder.Build();
 

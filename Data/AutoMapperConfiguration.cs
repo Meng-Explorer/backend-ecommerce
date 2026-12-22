@@ -67,17 +67,54 @@ public class AutoMapperConfiguration : Profile
         CreateMap<Payments,PaymentResponse>().ReverseMap();
         
         CreateMap<ProductImage,ProductImageRequest>().ReverseMap();
-        CreateMap<ProductImage,ProductImageResponse>().ReverseMap();
+        CreateMap<ProductImage, ProductImageResponse>()
+            .ForMember(dest => dest.ProductResponse,
+                opt => opt.MapFrom(src => src.Products))
+            .AfterMap((src, dest) =>
+            {
+                if (dest.ProductResponse != null)
+                {
+                    dest.ProductResponse.ImageResponse = null;
+                }
+            });
         
         CreateMap<Products,ProductRequest>().ReverseMap();
-        CreateMap<Products,ProductResponse>().ReverseMap();
+        CreateMap<Products, ProductResponse>()
+            .ForMember(det => det.CategoryResponse, opt => opt.MapFrom(src => src.Category))
+            .ForMember(det => det.ImageResponse, opt => opt.MapFrom(src =>
+                src.ProductImages
+                    .OrderByDescending(img => img.IsPrimary)
+                    .Select(img => new ProductImageResponse
+                    {
+                        Id = img.Id,
+                        ProductId = img.ProductId,
+                        ImageUrl = img.ImageUrl,
+                        IsPrimary = img.IsPrimary,
+                        ProductResponse = null
+                    })
+                    .FirstOrDefault()));
+
+        CreateMap<ProductSpecifications, ProductSpecificationsReqest>().ReverseMap();
+        CreateMap<ProductSpecifications, ProductSpecificationsResponse>().ReverseMap();
         
         CreateMap<Reviews,ReviewRequest>().ReverseMap();
         CreateMap<Reviews,ReviewResponse>().ReverseMap();
         
         CreateMap<Wishlists,WishlistRequest>().ReverseMap();
-        CreateMap<Wishlists,WishlistResponse>().ReverseMap();
+        CreateMap<Wishlists, WishlistResponse>()
+            .ForMember(dest => dest.ProductResponse, opt => opt.MapFrom(src => src.Product))
+            .ForMember(dest => dest.UserResponse, opt => opt.MapFrom(src => src.User))
+            .ForMember(dest => dest.ProductImageUrl, opt => opt.MapFrom(src =>
+                src.Product != null && src.Product.ProductImages.Any()
+                    ? src.Product.ProductImages
+                        .OrderByDescending(img => img.IsPrimary)
+                        .Select(img => img.ImageUrl)
+                        .FirstOrDefault()
+                    : null));
         
-        
+        CreateMap<ProductSpecifications,ProductSpecificationsReqest>().ReverseMap();
+        CreateMap<ProductSpecifications,ProductSpecificationsResponse>().ReverseMap();
+
+
     }
 }

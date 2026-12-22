@@ -15,24 +15,69 @@ public class WishlistsRepository : IWishlistsRepository
     }
     public async Task<PageResult<Wishlists>> GetAllAsynce(int page = 1, int pageSize = 10, CancellationToken cancellationToken = default)
     {
-        return await _context.Wishlists
+        var query = _context.Wishlists
             .AsNoTracking()
-            .OrderBy(c => c.Id)
-            .ToPagedListAsync(page, pageSize);
+            .Include(p => p.Product)
+            .Include(p => p.User);
+        
+        var totalRecords = await query.CountAsync(cancellationToken);
+        
+        var items = await query
+            .OrderBy(w => w.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new PageResult<Wishlists>
+        {
+            PageNumber = page,
+            PageSize = pageSize,
+            TotalRecords = totalRecords,
+            TotalPages = (int)Math.Ceiling(totalRecords / (decimal)pageSize),
+            Data = items
+        };
+
     }
 
-    public async Task<Wishlists> GetByIdAsync(int id, CancellationToken cancellationToken = default)
+    public async Task<Wishlists?> GetByIdAsync(int id, CancellationToken cancellationToken = default)
     {
-        var data = await _context.Wishlists.FirstOrDefaultAsync(x => x.Id == id , cancellationToken );
-        return data!;
+        return await _context.Wishlists
+            .AsNoTracking()
+            .Include(p => p.Product)
+                .ThenInclude(p => p!.ProductImages)
+            .Include(p => p.User)
+            .FirstOrDefaultAsync(x => x.Id == id, cancellationToken);
     }
 
     public async Task<List<Wishlists>> GetAllAsync(CancellationToken cancellationToken = default)
     {
         return await _context.Wishlists
             .AsNoTracking()
+            .Include(p => p.Product)
+                .ThenInclude(p => p!.ProductImages)
+            .Include(p => p.User)
             .OrderBy(c => c.Id)
             .ToListAsync(cancellationToken);
+    }
+
+    public async Task<List<Wishlists>> GetByUserIdAsync(string userId, CancellationToken cancellationToken = default)
+    {
+        return await _context.Wishlists
+            .AsNoTracking()
+            .Include(p => p.Product)
+                .ThenInclude(p => p!.ProductImages)
+            .Where(w => w.UserId == userId)
+            .OrderByDescending(w => w.CreatedAt)
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<Wishlists?> GetByUserAndProductAsync(string userId, int productId, CancellationToken cancellationToken = default)
+    {
+        return await _context.Wishlists
+            .AsNoTracking()
+            .Include(p => p.Product)
+                .ThenInclude(p => p!.ProductImages)
+            .FirstOrDefaultAsync(w => w.UserId == userId && w.ProductId == productId, cancellationToken);
     }
 
     public async Task<Wishlists> CreateAsync(Wishlists wishlists, CancellationToken cancellationToken = default)

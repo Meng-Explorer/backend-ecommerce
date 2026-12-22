@@ -17,6 +17,8 @@ public class ProductRepository : IProductRepository
     {
         return await _Context.Products
             .AsNoTracking()
+            .Include(p => p.ProductImages)
+            .Include(p => p.Category)
             .OrderBy(c => c.Id)
             .ToPagedListAsync(page, pageSize);
     }

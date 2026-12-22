@@ -14,4 +14,5 @@ public class ProductResponse
     
     public int? CategoryId { get; set; }
     public CategoriesResponse? CategoryResponse { get; set; }
+    public ProductImageResponse? ImageResponse { get; set; }
 }
