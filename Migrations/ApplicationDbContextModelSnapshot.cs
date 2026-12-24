@@ -342,6 +342,43 @@ namespace WepApi.Migrations
                     b.ToTable("Categories");
                 });
 
+            modelBuilder.Entity("WepApi.Models.Colors", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("HexCode")
+                        .HasMaxLength(7)
+                        .HasColumnType("varchar(7)")
+                        .HasColumnName("hex_code");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)")
+                        .HasColumnName("name");
+
+                    b.Property<byte>("Status")
+                        .HasColumnType("tinyint")
+                        .HasColumnName("status");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("colors");
+                });
+
             modelBuilder.Entity("WepApi.Models.CouponUsages", b =>
                 {
                     b.Property<int>("Id")
@@ -566,6 +603,45 @@ namespace WepApi.Migrations
                     b.HasIndex("OrderId");
 
                     b.ToTable("Payments");
+                });
+
+            modelBuilder.Entity("WepApi.Models.ProductColors", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint")
+                        .HasColumnName("id");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ColorId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("color_id");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("ProductId")
+                        .HasColumnType("int")
+                        .HasColumnName("product_id");
+
+                    b.Property<int?>("Qty")
+                        .HasColumnType("int")
+                        .HasColumnName("qty");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ColorId");
+
+                    b.HasIndex("ProductId", "ColorId")
+                        .IsUnique();
+
+                    b.ToTable("product_colors");
                 });
 
             modelBuilder.Entity("WepApi.Models.ProductImage", b =>
@@ -906,6 +982,25 @@ namespace WepApi.Migrations
                     b.Navigation("Order");
                 });
 
+            modelBuilder.Entity("WepApi.Models.ProductColors", b =>
+                {
+                    b.HasOne("WepApi.Models.Colors", "Color")
+                        .WithMany("ProductColors")
+                        .HasForeignKey("ColorId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("WepApi.Models.Products", "Product")
+                        .WithMany("ProductColors")
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Color");
+
+                    b.Navigation("Product");
+                });
+
             modelBuilder.Entity("WepApi.Models.ProductImage", b =>
                 {
                     b.HasOne("WepApi.Models.Products", "Products")
@@ -920,7 +1015,7 @@ namespace WepApi.Migrations
             modelBuilder.Entity("WepApi.Models.ProductSpecifications", b =>
                 {
                     b.HasOne("WepApi.Models.Products", "Product")
-                        .WithMany()
+                        .WithMany("ProductSpecifications")
                         .HasForeignKey("ProductId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -1019,6 +1114,11 @@ namespace WepApi.Migrations
                     b.Navigation("Products");
                 });
 
+            modelBuilder.Entity("WepApi.Models.Colors", b =>
+                {
+                    b.Navigation("ProductColors");
+                });
+
             modelBuilder.Entity("WepApi.Models.Coupons", b =>
                 {
                     b.Navigation("CouponUsages");
@@ -1041,7 +1141,11 @@ namespace WepApi.Migrations
 
                     b.Navigation("OrderItems");
 
+                    b.Navigation("ProductColors");
+
                     b.Navigation("ProductImages");
+
+                    b.Navigation("ProductSpecifications");
 
                     b.Navigation("Reviews");
 

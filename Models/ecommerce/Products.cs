@@ -16,6 +16,8 @@ public class Products
     public int? CategoryId { get; set; }
 
     public virtual ICollection<ProductImage> ProductImages { get; set; } = new List<ProductImage>();
+    public virtual ICollection<ProductSpecifications> ProductSpecifications { get; set; } = new List<ProductSpecifications>();
+    public virtual ICollection<ProductColors> ProductColors { get; set; } = new List<ProductColors>();
     public virtual ICollection<CartItems> CartItems { get; set; } = new List<CartItems>();
     public virtual ICollection<OrderItems> OrderItems { get; set; } = new List<OrderItems>();
     public virtual ICollection<Reviews> Reviews { get; set; } = new List<Reviews>();

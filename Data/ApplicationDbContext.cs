@@ -30,7 +30,9 @@ public class ApplicationDbContext : IdentityDbContext<
     // eCommerce Entity Sets
     public virtual DbSet<Address> Addresses { get; set; }
     public virtual DbSet<Categories> Categories { get; set; }
+    public virtual DbSet<Colors> Colors { get; set; }
     public virtual DbSet<Products> Products { get; set; }
+    public virtual DbSet<ProductColors> ProductColors { get; set; }
     public virtual DbSet<ProductImage> ProductImages { get; set; }
     public virtual DbSet<ProductSpecifications>  ProductSpecifications { get; set; }
     public virtual DbSet<Carts> Carts { get; set; }
@@ -117,6 +119,11 @@ public class ApplicationDbContext : IdentityDbContext<
                 .HasForeignKey(p => p.ProductId)
                 .OnDelete(DeleteBehavior.Cascade);
 
+            entity.HasMany(d => d.ProductSpecifications)
+                .WithOne(p => p.Product)
+                .HasForeignKey(p => p.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
+
             entity.HasMany(d => d.CartItems)
                 .WithOne(p => p.Product)
                 .HasForeignKey(p => p.ProductId)
@@ -135,6 +142,22 @@ public class ApplicationDbContext : IdentityDbContext<
             entity.HasMany(d => d.Wishlists)
                 .WithOne(p => p.Product)
                 .HasForeignKey(p => p.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // ProductColors (Many-to-Many junction between Products and Colors)
+        builder.Entity<ProductColors>(entity =>
+        {
+            entity.HasIndex(e => new { e.ProductId, e.ColorId }).IsUnique();
+
+            entity.HasOne(d => d.Product)
+                .WithMany(p => p.ProductColors)
+                .HasForeignKey(d => d.ProductId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(d => d.Color)
+                .WithMany(p => p.ProductColors)
+                .HasForeignKey(d => d.ColorId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
 

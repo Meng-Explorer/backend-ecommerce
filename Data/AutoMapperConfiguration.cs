@@ -47,6 +47,14 @@ public class AutoMapperConfiguration : Profile
         
         CreateMap<Categories,CategoriesRequest>().ReverseMap(); 
         CreateMap<Categories,CategoriesResponse>().ReverseMap();
+
+        CreateMap<Colors, ColorRequest>().ReverseMap();
+        CreateMap<Colors, ColorResponse>().ReverseMap();
+
+        CreateMap<ProductColors, ProductColorRequest>().ReverseMap();
+        CreateMap<ProductColors, ProductColorResponse>()
+            .ForMember(dest => dest.ProductName, opt => opt.MapFrom(src => src.Product != null ? src.Product.Name : null))
+            .ForMember(dest => dest.Color, opt => opt.MapFrom(src => src.Color));
         
         CreateMap<Coupons,CouponRequest>().ReverseMap();
         CreateMap<Coupons,CouponResponse>().ReverseMap();
@@ -78,9 +86,14 @@ public class AutoMapperConfiguration : Profile
                 }
             });
         
-        CreateMap<Products,ProductRequest>().ReverseMap();
+        CreateMap<Products, ProductRequest>()
+            .ForMember(dest => dest.Specifications, opt => opt.MapFrom(src => src.ProductSpecifications))
+            .ReverseMap()
+            .ForMember(dest => dest.ProductSpecifications, opt => opt.Ignore());
         CreateMap<Products, ProductResponse>()
             .ForMember(det => det.CategoryResponse, opt => opt.MapFrom(src => src.Category))
+            .ForMember(det => det.Specifications, opt => opt.MapFrom(src => src.ProductSpecifications))
+            .ForMember(det => det.ProductColors, opt => opt.MapFrom(src => src.ProductColors))
             .ForMember(det => det.ImageResponse, opt => opt.MapFrom(src =>
                 src.ProductImages
                     .OrderByDescending(img => img.IsPrimary)
@@ -96,6 +109,7 @@ public class AutoMapperConfiguration : Profile
 
         CreateMap<ProductSpecifications, ProductSpecificationsReqest>().ReverseMap();
         CreateMap<ProductSpecifications, ProductSpecificationsResponse>().ReverseMap();
+        CreateMap<ProductSpecifications, ProductSpecificationItemRequest>().ReverseMap();
         
         CreateMap<Reviews,ReviewRequest>().ReverseMap();
         CreateMap<Reviews,ReviewResponse>().ReverseMap();

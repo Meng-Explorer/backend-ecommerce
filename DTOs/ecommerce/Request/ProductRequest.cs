@@ -2,6 +2,13 @@
 
 namespace WepApi.DTOs.ecommerce.Request;
 
+public class ProductSpecificationItemRequest
+{
+    public int? Id { get; set; }
+    public string? SpecName { get; set; }
+    public string? SpecValue { get; set; }
+}
+
 public class ProductRequest
 {
     [Required]
@@ -13,4 +20,5 @@ public class ProductRequest
     public decimal Price { get; set; }
     public int Stock { get; set; }
     public bool IsActive { get; set; }
+    public List<ProductSpecificationItemRequest>? Specifications { get; set; }
 }

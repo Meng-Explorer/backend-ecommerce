@@ -15,4 +15,6 @@ public class ProductResponse
     public int? CategoryId { get; set; }
     public CategoriesResponse? CategoryResponse { get; set; }
     public ProductImageResponse? ImageResponse { get; set; }
+    public List<ProductSpecificationsResponse> Specifications { get; set; } = new();
+    public List<ProductColorResponse> ProductColors { get; set; } = new();
 }
